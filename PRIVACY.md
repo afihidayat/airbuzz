@@ -1,6 +1,6 @@
 # AirBuzz privacy policy
 
-Effective 15 November 2026.
+Effective 12 December 2026.
 
 AirBuzz is published by Misek AB. For questions about this policy or your data, write to support@airbuzz.me.
 
