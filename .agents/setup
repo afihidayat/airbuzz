@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Prepares an Amp orb to build AirBuzz: JDK, Android SDK with the pinned NDK and CMake,
-# the Golden Gate submodules, and a warm Gradle cache. Idempotent; a warm rerun skips downloads.
+# Install the Android toolchain and Golden Gate sources. Leave Gradle downloads,
+# tests and APK assembly to the first Android build and CI.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -36,7 +36,7 @@ step "Android command-line tools"
 sdkmanager="$android_home/cmdline-tools/latest/bin/sdkmanager"
 if [[ ! -x "$sdkmanager" ]]; then
   tmp="$(mktemp -d)"
-  curl -fsSL "https://dl.google.com/android/repository/$cmdline_tools_zip" -o "$tmp/tools.zip"
+  curl --compressed -fsSL "https://dl.google.com/android/repository/$cmdline_tools_zip" -o "$tmp/tools.zip"
   unzip -q "$tmp/tools.zip" -d "$tmp"
   mkdir -p "$android_home/cmdline-tools"
   rm -rf "$android_home/cmdline-tools/latest"
@@ -61,7 +61,7 @@ fi
 step "Android CLI"
 if [[ ! -x "$HOME/.local/bin/android" ]]; then
   mkdir -p "$HOME/.local/bin"
-  curl -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/android -o "$HOME/.local/bin/android.tmp"
+  curl --compressed -fsSL https://dl.google.com/android/cli/latest/linux_x86_64/android -o "$HOME/.local/bin/android.tmp"
   chmod +x "$HOME/.local/bin/android.tmp"
   mv "$HOME/.local/bin/android.tmp" "$HOME/.local/bin/android"
 fi
@@ -88,27 +88,5 @@ git -C third_party/golden-gate submodule update --init external/lwip external/mb
 
 step "local.properties"
 echo "sdk.dir=$android_home" > local.properties
-
-step "Shared debug signing key"
-# Debug APKs are signed with the debug key from Davor's Mac, kept in the private research repo and not in this
-# public one, so an APK built here installs over one built there. Without it the orb signs with its own key and the
-# phone refuses the update (INSTALL_FAILED_UPDATE_INCOMPATIBLE). Optional: anyone without access to that repo, as once
-# this one is public, keeps the orb's own key and the build works the same.
-key_tmp="$(mktemp)"
-if gh api -H 'Accept: application/vnd.github.raw' repos/davort/airbuzz-research/contents/signing/debug.keystore >"$key_tmp" 2>/dev/null; then
-  mkdir -p "$HOME/.android"
-  mv "$key_tmp" "$HOME/.android/debug.keystore"
-else
-  rm -f "$key_tmp"
-  echo "WARNING: no shared debug key; APKs from this orb won't install over ones from Davor's Mac" >&2
-fi
-
-step "Gradle warm-up (unit tests and debug APK)"
-# Downloads Gradle, AGP and the libraries and builds the native code once, so a thread's
-# first build is incremental. A broken build on main must not block the snapshot.
-if ! (ANDROID_HOME="$android_home" ./gradlew --no-daemon --quiet \
-      :app:testDebugUnitTest :app:assembleDebug); then
-  echo "WARNING: the AirBuzz build failed; caches are warm but the build needs fixing" >&2
-fi
 
 step "Done in ${SECONDS}s"

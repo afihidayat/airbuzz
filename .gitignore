@@ -5,6 +5,7 @@ local.properties
 *.iml
 .idea/
 .kotlin/
+.amp/portals/
 
 # Store screenshots stay local until their captions are done (#9).
 store/screenshots/
