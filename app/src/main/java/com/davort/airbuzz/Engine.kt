@@ -274,7 +274,25 @@ class Engine(private val app: Context) {
 
     private val strength: Int get() = if (settings.strong) AirHaptics.HIGH else AirHaptics.LOW
 
+    // The listener can stay alive for days without a new alert. This timer doesn't wake the phone.
+    private val cleanup = object : Runnable {
+        override fun run() {
+            clearExpired()
+            main.postDelayed(this, 3_600_000L)
+        }
+    }
+
+    private fun clearExpired() {
+        debug.clearExpired()
+        log.clearExpired()
+        chatBook.clearExpired()
+        // Leave time for the receiving app to open the Share log attachment.
+        val cutoff = System.currentTimeMillis() - 24 * 3_600_000L
+        java.io.File(app.cacheDir, "logs").listFiles()?.forEach { if (it.lastModified() < cutoff) it.delete() }
+    }
+
     init {
+        cleanup.run()
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
                 when (intent.action) {
@@ -652,6 +670,7 @@ class Engine(private val app: Context) {
         // A command stuck since the phone slept ends now, and the alerts queued behind it go (30 Nov).
         band.checkStuck()
         followBatteryAge()
+        clearExpired()
     }
 
     /** Puts a waiting call or Test buzz [job] back in the queue. */

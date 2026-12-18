@@ -22,6 +22,7 @@ android {
     ndkVersion = "27.2.12479018"
     defaultConfig {
         minSdk = 28
+        consumerProguardFiles("consumer-rules.pro")
         ndk { abiFilters += listOf("arm64-v8a") }
         // 16 KB page-size phones (Android 15+) need 16 KB-aligned native libraries.
         externalNativeBuild { cmake { arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON" } }

@@ -141,6 +141,16 @@ class ActivityLog(context: Context) {
     private val state = MutableStateFlow(load())
     val entries: StateFlow<List<Entry>> = state
 
+    init { clearExpired() }
+
+    @Synchronized
+    fun clearExpired() {
+        val kept = prune(state.value)
+        if (kept.size == state.value.size) return
+        state.value = kept
+        save()
+    }
+
     @Synchronized
     fun add(e: Entry) {
         state.value = prune(state.value + e)
@@ -192,7 +202,7 @@ class ActivityLog(context: Context) {
                 missed = o.optBoolean("miss", false),
             )
         }
-    }.getOrDefault(emptyList()).let(::prune)
+    }.getOrDefault(emptyList())
 
     private fun JSONObject.optStringOrNull(key: String) = if (isNull(key)) null else optString(key)
 }

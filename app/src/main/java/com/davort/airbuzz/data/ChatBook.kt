@@ -35,6 +35,16 @@ class ChatBook(private val context: Context) {
     private val state = MutableStateFlow(load())
     val seen: StateFlow<List<SeenChat>> = state
 
+    init { clearExpired() }
+
+    @Synchronized
+    fun clearExpired() {
+        val kept = prune(state.value, System.currentTimeMillis())
+        if (kept.size == state.value.size) return
+        state.value = kept
+        save()
+    }
+
     /** Chats seen so far for [pkg], for the sheet's heading. */
     fun count(pkg: String) = state.value.count { it.pkg == pkg }
 
@@ -143,8 +153,7 @@ class ChatBook(private val context: Context) {
             val o = a.getJSONObject(i)
             SeenChat(o.getString("p"), o.getString("i"), o.getString("n"), o.getBoolean("g"), o.getLong("t"))
         }
-    }.getOrDefault(emptyList()).let { prune(it, System.currentTimeMillis()) }
-        .also(::dropOrphanPhotos)
+    }.getOrDefault(emptyList()).also(::dropOrphanPhotos)
 
     companion object {
         const val KEEP_MS = 30L * 24 * 3600_000
