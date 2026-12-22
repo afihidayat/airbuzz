@@ -105,17 +105,17 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 
-enum class Screen { HOME, SETTINGS, APPEARANCE, TEST, ACTIVITY, SETUP, ABOUT, LICENCES, LICENCE, TIMER }
+enum class Screen { HOME, SETTINGS, APPEARANCE, TEST, ACTIVITY, SETUP, ABOUT, LICENCES, LICENCE, TIMER, PATTERNS, REMINDERS }
 
 /** Local feature build: the pages in the bottom tab bar, in order. */
-val TABS = listOf(Screen.HOME to "Alerts", Screen.TIMER to "Timer")
+val TABS = listOf(Screen.HOME to "Alerts", Screen.TIMER to "Timer", Screen.PATTERNS to "Patterns", Screen.REMINDERS to "Reminders")
 
 /** Settings and the pages reached from it live in the sheet that rises from the shelf (decision 40). */
 private val Screen.inSheet get() = this != Screen.HOME && this != Screen.ACTIVITY && TABS.none { it.first == this }
 
 /** How deep a page sits below Home, which decides whether a move to it slides forward or back. */
 private val Screen.depth get() = when (this) {
-    Screen.HOME, Screen.TIMER -> 0
+    Screen.HOME, Screen.TIMER, Screen.PATTERNS, Screen.REMINDERS -> 0
     Screen.SETTINGS, Screen.ACTIVITY -> 1
     Screen.APPEARANCE, Screen.SETUP, Screen.TEST, Screen.ABOUT -> 2
     Screen.LICENCES -> 3
@@ -229,6 +229,8 @@ fun App(engine: Engine, settings: AirSettings) {
                     when (shown) {
                         Screen.ACTIVITY -> ActivityScreen(engine, open, { openChats(it, false) }, back)
                         Screen.TIMER -> TimerScreen(engine)
+                        Screen.PATTERNS -> PatternsScreen(engine)
+                        Screen.REMINDERS -> RemindersScreen(engine)
                         else -> Home(engine, settings, sheet, go, open)
                     }
                 }
@@ -441,6 +443,7 @@ fun Home(engine: Engine, s: AirSettings, sheet: SheetKind?, go: (Screen) -> Unit
                     ))
                 } },
             ))
+            TapToBuzz(engine)
 
             Spacer(Modifier.weight(1f))
             val recent = entries.filter { it.kind != Kind.TEST }.takeLast(3).reversed()

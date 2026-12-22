@@ -64,6 +64,8 @@ class AirBuzzApp : Application() {
         super.onCreate()
         Notifications.createChannels(this)
         com.davort.airbuzz.feature.TimerService.createChannels(this)
+        com.davort.airbuzz.feature.ReminderAlarms.createChannel(this)
+        com.davort.airbuzz.feature.ReminderAlarms.arm(this, com.davort.airbuzz.feature.Features.get(this).reminders.reminders.value)
         engine = Engine(this)
         engine.note(startLine())
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {

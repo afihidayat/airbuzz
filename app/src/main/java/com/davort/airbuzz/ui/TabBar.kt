@@ -23,6 +23,8 @@ import androidx.compose.ui.unit.dp
 
 private fun Screen.curve() = when (this) {
     Screen.TIMER -> Curve.TIMER
+    Screen.PATTERNS -> Curve.WAVE
+    Screen.REMINDERS -> Curve.REPEAT
     else -> Curve.BELL
 }
 
