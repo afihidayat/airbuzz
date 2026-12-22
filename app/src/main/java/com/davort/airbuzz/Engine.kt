@@ -65,6 +65,7 @@ class AirBuzzApp : Application() {
         Notifications.createChannels(this)
         com.davort.airbuzz.feature.TimerService.createChannels(this)
         com.davort.airbuzz.feature.ReminderAlarms.createChannel(this)
+        com.davort.airbuzz.feature.WorkoutService.createChannel(this)
         com.davort.airbuzz.feature.ReminderAlarms.arm(this, com.davort.airbuzz.feature.Features.get(this).reminders.reminders.value)
         engine = Engine(this)
         engine.note(startLine())
@@ -536,8 +537,10 @@ class Engine(private val app: Context) {
      * Google Health holds the Air. Logged as a test-kind entry named [label], so it stays out of Today's counts.
      * [urgent] goes ahead of queued messages, for a timer or workout cue that is due now.
      */
-    fun buzz(label: String, gapsMs: List<Long> = emptyList(), urgent: Boolean = false, done: (BandResult) -> Unit = {}) {
+    fun buzz(label: String, gapsMs: List<Long> = emptyList(), urgent: Boolean = false, quietAware: Boolean = true,
+             done: (BandResult) -> Unit = {}) {
         if (!settings.enabled) { note("$label: not buzzed, AirBuzz is turned off"); return }
+        if (quietAware) featureQuietReason()?.let { note("$label: not buzzed, $it"); return }
         val now = SystemClock.elapsedRealtime()
         val cmd = if (gapsMs.isEmpty()) BandCommand.Taps(1, strength) else BandCommand.Pattern(gapsMs, strength)
         val job = Job(cmd, giveUpAt = now + MESSAGE_RETRY_FOR_MS, what = label.lowercase(Locale.ROOT), alertAt = now) { r ->
@@ -548,6 +551,18 @@ class Engine(private val app: Context) {
         note("$label: ${cmd.describe()}")
         if (urgent) queue.addFirst(job) else queue.addLast(job)
         pump()
+    }
+
+    /**
+     * Local feature build: global quiet for AirBuzz's own buzzes. Timer, Workouts and Reminders follow the same Stay
+     * quiet rules as alerts (pause, Do Not Disturb, night), but not "while I use my phone", which would silence a
+     * workout you're watching. Buzzes you start by hand (Tap to buzz, Try, the band test) pass quietAware = false.
+     */
+    fun featureQuietReason(): String? {
+        val dnd = app.getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter.let {
+            it != android.app.NotificationManager.INTERRUPTION_FILTER_ALL && it != android.app.NotificationManager.INTERRUPTION_FILTER_UNKNOWN
+        }
+        return Rules.quietReason(settings.copy(quietInUse = false), moment(dnd, phoneInUse = false))
     }
 
     private fun BandCommand.describe() = when (this) {

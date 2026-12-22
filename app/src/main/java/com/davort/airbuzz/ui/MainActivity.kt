@@ -91,6 +91,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.davort.airbuzz.Engine
+import com.davort.airbuzz.feature.features
 import com.davort.airbuzz.data.Entry
 import com.davort.airbuzz.data.Kind
 import com.davort.airbuzz.engine
@@ -105,19 +106,29 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 
-enum class Screen { HOME, SETTINGS, APPEARANCE, TEST, ACTIVITY, SETUP, ABOUT, LICENCES, LICENCE, TIMER, PATTERNS, REMINDERS }
+enum class Screen { HOME, SETTINGS, APPEARANCE, TEST, ACTIVITY, SETUP, ABOUT, LICENCES, LICENCE, TIMER, WORKOUTS, PATTERNS, REMINDERS, FEATURES, BAND_TEST }
 
 /** Local feature build: the pages in the bottom tab bar, in order. */
-val TABS = listOf(Screen.HOME to "Alerts", Screen.TIMER to "Timer", Screen.PATTERNS to "Patterns", Screen.REMINDERS to "Reminders")
+val TABS = listOf(Screen.HOME to "Alerts", Screen.TIMER to "Timer", Screen.WORKOUTS to "Workouts", Screen.PATTERNS to "Patterns",
+    Screen.REMINDERS to "Reminders")
+
+/** Local feature build: the tool behind each tab, so a tool switched off in Settings → Features hides its tab. */
+val Screen.tool get() = when (this) {
+    Screen.TIMER -> com.davort.airbuzz.feature.Tool.TIMER
+    Screen.WORKOUTS -> com.davort.airbuzz.feature.Tool.WORKOUTS
+    Screen.PATTERNS -> com.davort.airbuzz.feature.Tool.PATTERNS
+    Screen.REMINDERS -> com.davort.airbuzz.feature.Tool.REMINDERS
+    else -> null
+}
 
 /** Settings and the pages reached from it live in the sheet that rises from the shelf (decision 40). */
 private val Screen.inSheet get() = this != Screen.HOME && this != Screen.ACTIVITY && TABS.none { it.first == this }
 
 /** How deep a page sits below Home, which decides whether a move to it slides forward or back. */
 private val Screen.depth get() = when (this) {
-    Screen.HOME, Screen.TIMER, Screen.PATTERNS, Screen.REMINDERS -> 0
+    Screen.HOME, Screen.TIMER, Screen.WORKOUTS, Screen.PATTERNS, Screen.REMINDERS -> 0
     Screen.SETTINGS, Screen.ACTIVITY -> 1
-    Screen.APPEARANCE, Screen.SETUP, Screen.TEST, Screen.ABOUT -> 2
+    Screen.APPEARANCE, Screen.SETUP, Screen.TEST, Screen.ABOUT, Screen.FEATURES, Screen.BAND_TEST -> 2
     Screen.LICENCES -> 3
     Screen.LICENCE -> 4
 }
@@ -126,7 +137,7 @@ private val ENTERED_FROM_SEVERAL = setOf(Screen.TEST, Screen.SETUP)
 
 /** Where Back goes from each page, unless it remembers the page that opened it. */
 private val Screen.parent get() = when (this) {
-    Screen.APPEARANCE, Screen.SETUP, Screen.ABOUT -> Screen.SETTINGS
+    Screen.APPEARANCE, Screen.SETUP, Screen.ABOUT, Screen.FEATURES, Screen.BAND_TEST -> Screen.SETTINGS
     Screen.LICENCES -> Screen.ABOUT
     Screen.LICENCE -> Screen.LICENCES
     else -> Screen.HOME
@@ -142,7 +153,10 @@ class MainActivity : ComponentActivity() {
 
     /** Local feature build: the timer's overlay and notifications open the Timer tab. */
     private fun openFrom(intent: Intent?) {
-        if (intent?.getStringExtra(EXTRA_OPEN) == com.davort.airbuzz.feature.TimerService.OPEN_TIMER) openPage.value = Screen.TIMER
+        when (intent?.getStringExtra(EXTRA_OPEN)) {
+            com.davort.airbuzz.feature.TimerService.OPEN_TIMER -> openPage.value = Screen.TIMER
+            com.davort.airbuzz.feature.WorkoutService.OPEN_WORKOUTS -> openPage.value = Screen.WORKOUTS
+        }
     }
 
     companion object {
@@ -208,6 +222,9 @@ fun App(engine: Engine, settings: AirSettings) {
     val requested by MainActivity.openPage.collectAsStateWithLifecycle()
     LaunchedEffect(requested) { requested?.let { screen = it; MainActivity.openPage.value = null } }
     BackHandler(screen != Screen.HOME) { back() }
+    val toolsOn by LocalContext.current.features.toggles.on.collectAsStateWithLifecycle()
+    // A tab whose tool was just switched off falls back to Alerts.
+    LaunchedEffect(toolsOn, screen) { if (screen.tool?.let { it !in toolsOn } == true) screen = Screen.HOME }
     val open: (SheetKind) -> Unit = { sheet = it }
     val context = LocalContext.current
     val resumed = rememberResumeTick()
@@ -229,6 +246,7 @@ fun App(engine: Engine, settings: AirSettings) {
                     when (shown) {
                         Screen.ACTIVITY -> ActivityScreen(engine, open, { openChats(it, false) }, back)
                         Screen.TIMER -> TimerScreen(engine)
+                        Screen.WORKOUTS -> WorkoutsScreen(engine)
                         Screen.PATTERNS -> PatternsScreen(engine)
                         Screen.REMINDERS -> RemindersScreen(engine)
                         else -> Home(engine, settings, sheet, go, open)
@@ -238,7 +256,8 @@ fun App(engine: Engine, settings: AirSettings) {
         }
         }
         val tab = if (inSheet) Screen.HOME else screen
-        if (TABS.any { it.first == tab }) TabBar(tab, go)
+        val tabs = TABS.filter { t -> t.first.tool?.let { it in toolsOn } ?: true }
+        if (tabs.size > 1 && tabs.any { it.first == tab }) TabBar(tabs, tab, go)
         }
     }
     // Settings rises from the shelf as a sheet over Home; Appearance, the setup checklist and Test change like pages
@@ -252,6 +271,8 @@ fun App(engine: Engine, settings: AirSettings) {
                 Screen.TEST -> TestBuzzScreen(engine, back)
                 Screen.SETUP -> SetupScreen(engine, go, back)
                 Screen.ABOUT -> AboutScreen(go) { go(Screen.SETTINGS) }
+                Screen.FEATURES -> FeaturesScreen { go(Screen.SETTINGS) }
+                Screen.BAND_TEST -> BandTestScreen(engine) { go(Screen.SETTINGS) }
                 Screen.LICENCES -> LicencesScreen({ licence = it; go(Screen.LICENCE) }) { go(Screen.ABOUT) }
                 Screen.LICENCE -> LicenceScreen(Licences[licence]) { go(Screen.LICENCES) }
                 else -> SettingsScreen(engine, settings, go)
@@ -443,7 +464,7 @@ fun Home(engine: Engine, s: AirSettings, sheet: SheetKind?, go: (Screen) -> Unit
                     ))
                 } },
             ))
-            TapToBuzz(engine)
+            if (com.davort.airbuzz.feature.Tool.TAP in LocalContext.current.features.toggles.on.collectAsStateWithLifecycle().value) TapToBuzz(engine)
 
             Spacer(Modifier.weight(1f))
             val recent = entries.filter { it.kind != Kind.TEST }.takeLast(3).reversed()

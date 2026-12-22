@@ -108,7 +108,7 @@ fun PatternsScreen(engine: Engine) {
                             Text(p.name, style = Type.bodyMedium, color = a.ink)
                             Sub(p.steps.joinToString(" · ") { it.label() })
                         }
-                        Pill("Try", { p.gaps()?.let { engine.buzz(p.name, it) } ?: engine.buzz(p.name) }, small = true, filled = false)
+                        Pill("Try", { p.gaps()?.let { engine.buzz(p.name, it, quietAware = false) } ?: engine.buzz(p.name, quietAware = false) }, small = true, filled = false)
                     }
                 } })
             }
@@ -116,7 +116,7 @@ fun PatternsScreen(engine: Engine) {
                 style = Type.small, color = a.muted)
         }
         Row(Modifier.padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Try on Fitbit Air", { draft.gaps()?.let { engine.buzz("Pattern", it) } }, Modifier.weight(1f), filled = false,
+            Pill("Try on Fitbit Air", { draft.gaps()?.let { engine.buzz("Pattern", it, quietAware = false) } }, Modifier.weight(1f), filled = false,
                 enabled = draft.gaps() != null && !tooLong)
             Pill(if (editing != 0L) "Update" else "Save", {
                 store.save(draft.copy(id = if (editing != 0L) editing else System.currentTimeMillis()))

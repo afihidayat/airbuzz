@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 
 private fun Screen.curve() = when (this) {
     Screen.TIMER -> Curve.TIMER
+    Screen.WORKOUTS -> Curve.WORKOUT
     Screen.PATTERNS -> Curve.WAVE
     Screen.REMINDERS -> Curve.REPEAT
     else -> Curve.BELL
@@ -30,10 +31,10 @@ private fun Screen.curve() = when (this) {
 
 /** Local feature build: the bottom tabs between Home's alerts and the new tools. */
 @Composable
-fun TabBar(current: Screen, go: (Screen) -> Unit) {
+fun TabBar(tabs: List<Pair<Screen, String>>, current: Screen, go: (Screen) -> Unit) {
     val a = LocalAirColors.current
     Row(Modifier.fillMaxWidth().background(a.bg).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        TABS.forEach { (screen, label) ->
+        tabs.forEach { (screen, label) ->
             val on = screen == current
             Column(
                 Modifier.weight(1f).heightIn(min = 56.dp).clip(CircleShape)

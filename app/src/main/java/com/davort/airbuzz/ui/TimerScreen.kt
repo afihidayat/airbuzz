@@ -92,7 +92,7 @@ fun TimerScreen(engine: Engine) {
                 "Allow “Display over other apps” to see the countdown on top of other apps."), link = "Allow") {
                 context.startActivity(Intent(SystemSettings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
             }
-            TextAction("Try the time’s-up buzz", { engine.buzz("Timer test", Buzz.TIME_UP, urgent = true) }, curve = Curve.TIMER)
+            TextAction("Try the time’s-up buzz", { engine.buzz("Timer test", Buzz.TIME_UP, urgent = true, quietAware = false) }, curve = Curve.TIMER)
         }
         Box(Modifier.padding(horizontal = 20.dp)) {
             if (r == null) Pill("Start", { TimerService.start(context, minutes * 60_000L) }, Modifier.fillMaxWidth())

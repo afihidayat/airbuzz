@@ -129,9 +129,10 @@ object ReminderAlarms {
     fun arm(context: Context, list: List<Reminder>) {
         val am = context.getSystemService(AlarmManager::class.java)
         val now = System.currentTimeMillis()
+        val off = !context.features.toggles.isOn(Tool.REMINDERS)
         list.forEach { r ->
             val pi = intent(context, ACTION_FIRE, r.id)
-            val at = r.next(now)
+            val at = if (off) null else r.next(now)
             if (at == null) am.cancel(pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
         }
     }
@@ -139,6 +140,7 @@ object ReminderAlarms {
     fun fire(context: Context, id: Long) {
         val store = context.features.reminders
         val r = store.byId(id) ?: return
+        if (!context.features.toggles.isOn(Tool.REMINDERS)) return
         if (r.snoozedUntil != 0L) store.save(r.copy(snoozedUntil = 0)) else arm(context, store.reminders.value)
         val gaps = context.features.patterns.byId(r.patternId)?.gaps() ?: r.buzz.gapsMs
         context.engine.buzz(r.title, gaps)

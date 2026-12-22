@@ -88,5 +88,14 @@
                 android:value="User-started countdown timer that buzzes a paired Fitbit Air when it ends" />
         </service>
 
+        <service
+            android:name=".feature.WorkoutService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-started interval workout that buzzes a paired Fitbit Air at each phase change" />
+        </service>
+
     </application>
 </manifest>

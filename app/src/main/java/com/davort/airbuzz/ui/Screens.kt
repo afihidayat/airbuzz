@@ -132,6 +132,18 @@ fun SettingsScreen(engine: Engine, s: Settings, go: (Screen) -> Unit) {
             }
         }))
         Group(listOf<@Composable () -> Unit>(
+            { GroupRow({ go(Screen.FEATURES) }) {
+                CurveIcon(Curve.TUNE, 20.dp, a.muted, 1.8f, Modifier.align(Alignment.Top).padding(top = 2.dp))
+                TwoLine("Features", Modifier.weight(1f)) { Sub("Turn tools on or off") }
+                GlyphIcon(Glyph.CHEVRON, 22.dp, a.muted)
+            } },
+            { GroupRow({ go(Screen.BAND_TEST) }) {
+                CurveIcon(Curve.WAVE, 20.dp, a.muted, 1.8f, Modifier.align(Alignment.Top).padding(top = 2.dp))
+                TwoLine("Band test", Modifier.weight(1f)) { Sub("Try tap timing on your Fitbit Air") }
+                GlyphIcon(Glyph.CHEVRON, 22.dp, a.muted)
+            } },
+        ))
+        Group(listOf<@Composable () -> Unit>(
             { GroupRow({ go(Screen.SETUP) }) {
                 CurveIcon(Curve.LIST_CHECKS, 20.dp, a.muted, 1.8f, Modifier.align(Alignment.Top).padding(top = 2.dp))
                 TwoLine("Setup checklist", Modifier.weight(1f)) { Sub("Permissions and background") }

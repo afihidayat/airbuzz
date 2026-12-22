@@ -111,7 +111,7 @@ fun RemindersScreen(engine: Engine) {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pill("Try", { engine.buzz(e.title.ifBlank { "Reminder" },
-                        context.features.patterns.byId(e.patternId)?.gaps() ?: e.buzz.gapsMs) }, Modifier.weight(1f), filled = false, small = true)
+                        context.features.patterns.byId(e.patternId)?.gaps() ?: e.buzz.gapsMs, quietAware = false) }, Modifier.weight(1f), filled = false, small = true)
                     Pill("Save", { store.save(e.copy(title = e.title.ifBlank { "Reminder" }, snoozedUntil = 0)); edit = null },
                         Modifier.weight(1f), small = true, enabled = e.days.isNotEmpty())
                 }

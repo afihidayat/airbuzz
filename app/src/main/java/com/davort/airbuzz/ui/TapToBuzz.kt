@@ -22,7 +22,7 @@ fun TapToBuzz(engine: Engine) {
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(Buzz.QUICK, Buzz.FLIP, Buzz.SPLIT, Buzz.DOUBLE).forEach { b ->
-                Pill(b.label, { engine.buzz("Tap to buzz · ${b.label}", b.gapsMs, urgent = true) }, Modifier.weight(1f), filled = false, small = true)
+                Pill(b.label, { engine.buzz("Tap to buzz · ${b.label}", b.gapsMs, urgent = true, quietAware = false) }, Modifier.weight(1f), filled = false, small = true)
             }
         }
     }

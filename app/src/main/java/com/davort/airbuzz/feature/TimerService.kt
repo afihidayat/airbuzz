@@ -1,6 +1,5 @@
 package com.davort.airbuzz.feature
 
-import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,21 +8,12 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.graphics.PixelFormat
-import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
-import android.provider.Settings
-import android.util.TypedValue
-import android.view.Gravity
-import android.view.MotionEvent
-import android.view.WindowManager
-import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.davort.airbuzz.R
@@ -32,7 +22,6 @@ import com.davort.airbuzz.ui.MainActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.Locale
-import kotlin.math.abs
 
 /** A running timer: [endsAt] and [startedAt] are elapsed realtime, so a clock change can't move them. */
 data class TimerRun(val label: String, val startedAt: Long, val endsAt: Long) {
@@ -48,7 +37,7 @@ data class TimerRun(val label: String, val startedAt: Long, val endsAt: Long) {
  */
 class TimerService : Service() {
     private val main = Handler(Looper.getMainLooper())
-    private var overlay: TextView? = null
+    private val overlay by lazy { FloatingPill(this, "Timer, time left", OPEN_TIMER) }
     private var wake: PowerManager.WakeLock? = null
 
     private val tick = object : Runnable {
@@ -56,7 +45,7 @@ class TimerService : Service() {
             val run = state.value ?: return
             val left = run.leftMs()
             if (left <= 0) return finish(run)
-            overlay?.text = clock(left)
+            overlay.text = clock(left)
             // Wake on the second boundary so the readout never skips a second.
             main.postDelayed(this, (left % 1_000).let { if (it == 0L) 1_000 else it })
         }
@@ -79,7 +68,7 @@ class TimerService : Service() {
                 wake = getSystemService(PowerManager::class.java)
                     .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AirBuzz:timer").apply { acquire(ms + 60_000) }
                 engine.note("Timer started: ${clock(ms)}")
-                showOverlay()
+                overlay.show()
                 main.removeCallbacks(tick)
                 tick.run()
             }
@@ -105,7 +94,7 @@ class TimerService : Service() {
         if (state.value != null) engine.note(line)
         state.value = null
         main.removeCallbacks(tick)
-        hideOverlay()
+        overlay.hide()
         wake?.let { if (it.isHeld) it.release() }
         wake = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -114,56 +103,9 @@ class TimerService : Service() {
 
     override fun onDestroy() {
         main.removeCallbacks(tick)
-        hideOverlay()
+        overlay.hide()
         wake?.let { if (it.isHeld) it.release() }
         super.onDestroy()
-    }
-
-    // The overlay: a small pill with the time left, top right; drag to move it, tap to open AirBuzz.
-
-    @SuppressLint("ClickableViewAccessibility")
-    private fun showOverlay() {
-        if (overlay != null || !Settings.canDrawOverlays(this)) return
-        val wm = getSystemService(WindowManager::class.java)
-        val dp = resources.displayMetrics.density
-        val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT,
-        ).apply { gravity = Gravity.TOP or Gravity.END; x = (16 * dp).toInt(); y = (96 * dp).toInt() }
-        val view = TextView(this).apply {
-            setTextColor(0xFFFFFFFF.toInt())
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
-            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
-            setPadding((16 * dp).toInt(), (8 * dp).toInt(), (16 * dp).toInt(), (8 * dp).toInt())
-            background = GradientDrawable().apply { cornerRadius = 999f; setColor(0xE6141414.toInt()) }
-            elevation = 6 * dp
-            contentDescription = "Timer, time left"
-        }
-        var downX = 0f; var downY = 0f; var startX = 0; var startY = 0; var moved = false
-        view.setOnTouchListener { v, e ->
-            when (e.action) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startX = params.x; startY = params.y; moved = false }
-                MotionEvent.ACTION_MOVE -> {
-                    val dx = e.rawX - downX; val dy = e.rawY - downY
-                    if (abs(dx) + abs(dy) > 8 * dp) moved = true
-                    // Gravity END: x grows leftwards.
-                    params.x = (startX - dx).toInt(); params.y = (startY + dy).toInt()
-                    if (moved) wm.updateViewLayout(v, params)
-                }
-                MotionEvent.ACTION_UP -> if (!moved) startActivity(Intent(this, MainActivity::class.java)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_OPEN, OPEN_TIMER))
-            }
-            true
-        }
-        runCatching { wm.addView(view, params); overlay = view }
-            .onFailure { engine.note("Timer overlay not shown: ${it.message}") }
-    }
-
-    private fun hideOverlay() {
-        overlay?.let { v -> runCatching { getSystemService(WindowManager::class.java).removeView(v) } }
-        overlay = null
     }
 
     private fun openApp() = PendingIntent.getActivity(this, 0,
