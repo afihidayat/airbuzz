@@ -42,6 +42,7 @@ import com.davort.airbuzz.rules.Caller
 import com.davort.airbuzz.rules.Moment
 import com.davort.airbuzz.rules.Outcome
 import com.davort.airbuzz.rules.Rules
+import com.davort.airbuzz.feature.features
 import com.davort.airbuzz.rules.Settings
 import com.davort.airbuzz.service.Notifications
 import com.davort.airbuzz.ui.MainActivity
@@ -462,7 +463,16 @@ class Engine(private val app: Context) {
                 log.add(entry)
                 val start = SystemClock.elapsedRealtime()
                 var latency: Long? = null
-                queue.addLast(Job(BandCommand.Taps(settings.messageTaps, strength), giveUpAt = start + MESSAGE_RETRY_FOR_MS,
+                // Local feature build: the first per-contact rule matching the sender (or the group's name) wins.
+                val rule = if (com.davort.airbuzz.feature.Tool.CONTACTS in app.features.toggles.on.value)
+                    app.features.contactBuzz.match(listOf(from.sender?.name, who, from.chatName)) else null
+                val cmd = when {
+                    rule == null -> BandCommand.Taps(settings.messageTaps, strength)
+                    rule.buzz.gapsMs.isEmpty() -> BandCommand.Taps(1, strength)
+                    else -> BandCommand.Pattern(rule.buzz.gapsMs, strength)
+                }
+                if (rule != null) note("Per contact: ${rule.name} → ${rule.buzz.label}")
+                queue.addLast(Job(cmd, giveUpAt = start + MESSAGE_RETRY_FOR_MS,
                     what = "$appLabel message", alertAt = start,
                     missTitle = "${if (who != null) "$who on $appLabel" else "$appLabel message"} · your Fitbit Air didn’t buzz", alertKey = key,
                     buzzed = { latency = SystemClock.elapsedRealtime() - start }) { r ->

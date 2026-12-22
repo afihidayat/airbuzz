@@ -10,6 +10,7 @@ class Features(context: Context) {
     val patterns = PatternStore(context)
     val reminders = ReminderStore(context)
     val workouts = WorkoutStore(context)
+    val contactBuzz = ContactBuzzStore(context)
 
     companion object {
         @Volatile private var instance: Features? = null
@@ -26,6 +27,7 @@ enum class Tool(val label: String, val hint: String) {
     TIMER("Timer", "Count down a quiet break"),
     WORKOUTS("Workouts", "Intervals and rounds, cued on your Fitbit Air"),
     PATTERNS("Patterns", "Make your own buzz shapes"),
+    CONTACTS("Per contact", "Its own buzz for messages from chosen people"),
     REMINDERS("Reminders", "Buzzes that repeat through the day"),
 }
 

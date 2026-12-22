@@ -106,7 +106,7 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 
-enum class Screen { HOME, SETTINGS, APPEARANCE, TEST, ACTIVITY, SETUP, ABOUT, LICENCES, LICENCE, TIMER, WORKOUTS, PATTERNS, REMINDERS, FEATURES, BAND_TEST }
+enum class Screen { HOME, SETTINGS, APPEARANCE, TEST, ACTIVITY, SETUP, ABOUT, LICENCES, LICENCE, TIMER, WORKOUTS, PATTERNS, REMINDERS, FEATURES, BAND_TEST, CONTACT_BUZZ }
 
 /** Local feature build: the pages in the bottom tab bar, in order. */
 val TABS = listOf(Screen.HOME to "Alerts", Screen.TIMER to "Timer", Screen.WORKOUTS to "Workouts", Screen.PATTERNS to "Patterns",
@@ -129,6 +129,7 @@ private val Screen.depth get() = when (this) {
     Screen.HOME, Screen.TIMER, Screen.WORKOUTS, Screen.PATTERNS, Screen.REMINDERS -> 0
     Screen.SETTINGS, Screen.ACTIVITY -> 1
     Screen.APPEARANCE, Screen.SETUP, Screen.TEST, Screen.ABOUT, Screen.FEATURES, Screen.BAND_TEST -> 2
+    Screen.CONTACT_BUZZ -> 1
     Screen.LICENCES -> 3
     Screen.LICENCE -> 4
 }
@@ -273,6 +274,7 @@ fun App(engine: Engine, settings: AirSettings) {
                 Screen.ABOUT -> AboutScreen(go) { go(Screen.SETTINGS) }
                 Screen.FEATURES -> FeaturesScreen { go(Screen.SETTINGS) }
                 Screen.BAND_TEST -> BandTestScreen(engine) { go(Screen.SETTINGS) }
+                Screen.CONTACT_BUZZ -> ContactBuzzScreen(engine) { go(Screen.HOME) }
                 Screen.LICENCES -> LicencesScreen({ licence = it; go(Screen.LICENCE) }) { go(Screen.ABOUT) }
                 Screen.LICENCE -> LicenceScreen(Licences[licence]) { go(Screen.LICENCES) }
                 else -> SettingsScreen(engine, settings, go)
@@ -464,7 +466,9 @@ fun Home(engine: Engine, s: AirSettings, sheet: SheetKind?, go: (Screen) -> Unit
                     ))
                 } },
             ))
-            if (com.davort.airbuzz.feature.Tool.TAP in LocalContext.current.features.toggles.on.collectAsStateWithLifecycle().value) TapToBuzz(engine)
+            val toolsOn by LocalContext.current.features.toggles.on.collectAsStateWithLifecycle()
+            if (com.davort.airbuzz.feature.Tool.TAP in toolsOn) TapToBuzz(engine)
+            if (com.davort.airbuzz.feature.Tool.CONTACTS in toolsOn) ContactBuzzCard { go(Screen.CONTACT_BUZZ) }
 
             Spacer(Modifier.weight(1f))
             val recent = entries.filter { it.kind != Kind.TEST }.takeLast(3).reversed()
