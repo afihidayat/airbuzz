@@ -12,6 +12,10 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Local feature build: Timer counts down in a foreground service and can show over other apps. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- With a companion device association this keeps AirBuzz out of battery optimisation,
          without asking for the exemption directly, which Play restricts. -->
     <uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND" />
@@ -65,6 +69,15 @@
 
 
         <receiver android:name=".service.ActionReceiver" android:exported="false" />
+
+        <service
+            android:name=".feature.TimerService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-started countdown timer that buzzes a paired Fitbit Air when it ends" />
+        </service>
 
     </application>
 </manifest>

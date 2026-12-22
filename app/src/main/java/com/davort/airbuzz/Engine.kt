@@ -63,6 +63,7 @@ class AirBuzzApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifications.createChannels(this)
+        com.davort.airbuzz.feature.TimerService.createChannels(this)
         engine = Engine(this)
         engine.note(startLine())
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
@@ -525,6 +526,33 @@ class Engine(private val app: Context) {
     }
 
     fun clearTest() { if (testState.value?.result != null) testState.value = null }
+
+    // Local feature build: buzzes AirBuzz makes on its own (Timer, Workouts, Reminders, Patterns, Tap to buzz)
+
+    /**
+     * Buzzes [gapsMs] as a pattern (one tap when empty), retried like a message for [MESSAGE_RETRY_FOR_MS] when
+     * Google Health holds the Air. Logged as a test-kind entry named [label], so it stays out of Today's counts.
+     * [urgent] goes ahead of queued messages, for a timer or workout cue that is due now.
+     */
+    fun buzz(label: String, gapsMs: List<Long> = emptyList(), urgent: Boolean = false, done: (BandResult) -> Unit = {}) {
+        if (!settings.enabled) { note("$label: not buzzed, AirBuzz is turned off"); return }
+        val now = SystemClock.elapsedRealtime()
+        val cmd = if (gapsMs.isEmpty()) BandCommand.Taps(1, strength) else BandCommand.Pattern(gapsMs, strength)
+        val job = Job(cmd, giveUpAt = now + MESSAGE_RETRY_FOR_MS, what = label.lowercase(Locale.ROOT), alertAt = now) { r ->
+            log.add(Entry(System.currentTimeMillis(), Kind.TEST, app.packageName, label, null, null,
+                if (r.taps > 0) Result.BUZZED else Result.FAILED, if (r.taps > 0) null else r.message, latencyMs = r.firstBuzzMs))
+            done(r)
+        }
+        note("$label: ${cmd.describe()}")
+        if (urgent) queue.addFirst(job) else queue.addLast(job)
+        pump()
+    }
+
+    private fun BandCommand.describe() = when (this) {
+        is BandCommand.Taps -> "$count tap${if (count == 1) "" else "s"}"
+        is BandCommand.Ring -> "ring"
+        is BandCommand.Pattern -> "pattern of ${gapsMs.size + 1} taps, gaps ${gapsMs.joinToString("/")} ms"
+    }
 
     private fun testLine(line: String) {
         val t = testState.value ?: return

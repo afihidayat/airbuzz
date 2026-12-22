@@ -105,14 +105,17 @@ import java.text.DateFormat
 import java.util.Calendar
 import java.util.Date
 
-enum class Screen { HOME, SETTINGS, APPEARANCE, TEST, ACTIVITY, SETUP, ABOUT, LICENCES, LICENCE }
+enum class Screen { HOME, SETTINGS, APPEARANCE, TEST, ACTIVITY, SETUP, ABOUT, LICENCES, LICENCE, TIMER }
+
+/** Local feature build: the pages in the bottom tab bar, in order. */
+val TABS = listOf(Screen.HOME to "Alerts", Screen.TIMER to "Timer")
 
 /** Settings and the pages reached from it live in the sheet that rises from the shelf (decision 40). */
-private val Screen.inSheet get() = this != Screen.HOME && this != Screen.ACTIVITY
+private val Screen.inSheet get() = this != Screen.HOME && this != Screen.ACTIVITY && TABS.none { it.first == this }
 
 /** How deep a page sits below Home, which decides whether a move to it slides forward or back. */
 private val Screen.depth get() = when (this) {
-    Screen.HOME -> 0
+    Screen.HOME, Screen.TIMER -> 0
     Screen.SETTINGS, Screen.ACTIVITY -> 1
     Screen.APPEARANCE, Screen.SETUP, Screen.TEST, Screen.ABOUT -> 2
     Screen.LICENCES -> 3
@@ -132,8 +135,24 @@ private val Screen.parent get() = when (this) {
 enum class SheetKind { PEOPLE, APPS, PATTERN, QUIET, PAUSE, CHATS }
 
 class MainActivity : ComponentActivity() {
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openFrom(intent)
+    }
+
+    /** Local feature build: the timer's overlay and notifications open the Timer tab. */
+    private fun openFrom(intent: Intent?) {
+        if (intent?.getStringExtra(EXTRA_OPEN) == com.davort.airbuzz.feature.TimerService.OPEN_TIMER) openPage.value = Screen.TIMER
+    }
+
+    companion object {
+        const val EXTRA_OPEN = "open"
+        val openPage = kotlinx.coroutines.flow.MutableStateFlow<Screen?>(null)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        openFrom(intent)
         val engine = engine
         setContent {
             val settings by engine.store.settings.collectAsStateWithLifecycle()
@@ -186,6 +205,8 @@ fun App(engine: Engine, settings: AirSettings) {
         screen = to
     }
     val back: () -> Unit = { screen = from[screen] ?: screen.parent }
+    val requested by MainActivity.openPage.collectAsStateWithLifecycle()
+    LaunchedEffect(requested) { requested?.let { screen = it; MainActivity.openPage.value = null } }
     BackHandler(screen != Screen.HOME) { back() }
     val open: (SheetKind) -> Unit = { sheet = it }
     val context = LocalContext.current
@@ -200,15 +221,22 @@ fun App(engine: Engine, settings: AirSettings) {
             return@Box
         }
         // Home and Activity are pages; the day's graph moves between them and the rest fades (see graphPageChange).
+        Column(Modifier.fillMaxSize()) {
+        Box(Modifier.weight(1f)) {
         SharedTransitionLayout {
             AnimatedContent(if (inSheet) Screen.HOME else screen, label = "page", transitionSpec = { graphPageChange(targetState.depth > initialState.depth) }) { shown ->
                 CompositionLocalProvider(LocalPageShare provides PageShare(this@SharedTransitionLayout, this, screen == Screen.ACTIVITY)) {
                     when (shown) {
                         Screen.ACTIVITY -> ActivityScreen(engine, open, { openChats(it, false) }, back)
+                        Screen.TIMER -> TimerScreen(engine)
                         else -> Home(engine, settings, sheet, go, open)
                     }
                 }
             }
+        }
+        }
+        val tab = if (inSheet) Screen.HOME else screen
+        if (TABS.any { it.first == tab }) TabBar(tab, go)
         }
     }
     // Settings rises from the shelf as a sheet over Home; Appearance, the setup checklist and Test change like pages

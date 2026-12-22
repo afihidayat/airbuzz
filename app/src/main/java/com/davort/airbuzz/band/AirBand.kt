@@ -49,6 +49,12 @@ sealed interface BandCommand {
     /** A tap every [intervalMs] until [AirBand.stopRing] or [maxMs], for a call. */
     data class Ring(override val strength: Int, val intervalMs: Long = 1_000, val maxMs: Long = 60_000) : BandCommand
 
+    /**
+     * A tap, then one more tap after each of [gapsMs], counted from the start of the tap before it (local feature
+     * build: Timer, Workouts, Patterns, Reminders, Tap to buzz). A gap shorter than one tap's round trip just runs on.
+     */
+    data class Pattern(val gapsMs: List<Long>, override val strength: Int) : BandCommand
+
     companion object {
         const val GAP_MS = 600L
     }
@@ -1002,6 +1008,7 @@ class AirBand(private val context: Context, private val log: (String) -> Unit) {
         val more = when (cmd) {
             is BandCommand.Taps -> index < cmd.count
             is BandCommand.Ring -> !stopRequested && elapsed < cmd.maxMs
+            is BandCommand.Pattern -> !stopRequested && index <= cmd.gapsMs.size
         }
         if (!more) return verifyAndFinish(ep)
         val tapStart = SystemClock.elapsedRealtime()
@@ -1018,6 +1025,8 @@ class AirBand(private val context: Context, private val log: (String) -> Unit) {
                 val gap = when (cmd) {
                     is BandCommand.Taps -> BandCommand.GAP_MS
                     is BandCommand.Ring -> (cmd.intervalMs - (SystemClock.elapsedRealtime() - tapStart)).coerceAtLeast(0)
+                    is BandCommand.Pattern -> cmd.gapsMs.getOrNull(index)
+                        ?.let { (it - (SystemClock.elapsedRealtime() - tapStart)).coerceAtLeast(0) } ?: 0
                 }
                 main.postDelayed({ nextTap(ep, index + 1) }, if (cmd is BandCommand.Taps && index + 1 >= cmd.count) 0 else gap)
             }

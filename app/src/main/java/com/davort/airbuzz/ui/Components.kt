@@ -151,6 +151,11 @@ enum class Curve(val d: String) {
     BELL("M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 0 0 3.4 0"),
     PHONE("M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"),
     APPS("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"),
+    /** Local feature build: Timer, Workouts, Patterns and Reminders. */
+    TIMER("M10 2h4M12 14l3-3M12 22a8 8 0 1 0 0-16 8 8 0 0 0 0 16"),
+    WORKOUT("M22 12h-4l-3 9L9 3l-3 9H2"),
+    WAVE("M2 12h3l2-5 3 10 3-8 2 5 2-2h5"),
+    REPEAT("M17 2l4 4-4 4M3 11v-1a4 4 0 0 1 4-4h14M7 22l-4-4 4-4M21 13v1a4 4 0 0 1-4 4H3"),
     PEOPLE("M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M21 19v-1a4 4 0 0 0-3-3.87M15.5 3.63a3.5 3.5 0 0 1 0 6.75"),
     CONTACTS("M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a2.5 2.5 0 0 1 0-5H20M15 14a3 3 0 0 0-6 0M12 10.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4"),
     /** A phone with waves, for "Anyone". */
